@@ -1,58 +1,98 @@
 #include "types.h"
 
-#include "../exceptions.h"
-
 #include <city.h>
 
 #include <stdexcept>
 
+#include "../exceptions.h"
+
 namespace clickhouse {
 
-Type::Type(const Code code)
-    : code_(code)
-    , type_unique_id_(0)
-{}
+Type::Type(const Code code) : code_(code), type_unique_id_(0) {
+}
 
 const char* Type::TypeName(Type::Code code) {
     switch (code) {
-        case Type::Code::Void:           return "Void";
-        case Type::Code::Int8:           return "Int8";
-        case Type::Code::Int16:          return "Int16";
-        case Type::Code::Int32:          return "Int32";
-        case Type::Code::Int64:          return "Int64";
-        case Type::Code::UInt8:          return "UInt8";
-        case Type::Code::UInt16:         return "UInt16";
-        case Type::Code::UInt32:         return "UInt32";
-        case Type::Code::UInt64:         return "UInt64";
-        case Type::Code::Float32:        return "Float32";
-        case Type::Code::Float64:        return "Float64";
-        case Type::Code::String:         return "String";
-        case Type::Code::FixedString:    return "FixedString";
-        case Type::Code::DateTime:       return "DateTime";
-        case Type::Code::Date:           return "Date";
-        case Type::Code::Array:          return "Array";
-        case Type::Code::Nullable:       return "Nullable";
-        case Type::Code::Tuple:          return "Tuple";
-        case Type::Code::Enum8:          return "Enum8";
-        case Type::Code::Enum16:         return "Enum16";
-        case Type::Code::UUID:           return "UUID";
-        case Type::Code::IPv4:           return "IPv4";
-        case Type::Code::IPv6:           return "IPv6";
-        case Type::Code::Int128:         return "Int128";
-        case Type::Code::UInt128:        return "UInt128";
-        case Type::Code::Decimal:        return "Decimal";
-        case Type::Code::Decimal32:      return "Decimal32";
-        case Type::Code::Decimal64:      return "Decimal64";
-        case Type::Code::Decimal128:     return "Decimal128";
-        case Type::Code::LowCardinality: return "LowCardinality";
-        case Type::Code::DateTime64:     return "DateTime64";
-        case Type::Code::Date32:         return "Date32";
-        case Type::Code::Map:            return "Map";
-        case Type::Code::Point:          return "Point";
-        case Type::Code::Ring:           return "Ring";
-        case Type::Code::Polygon:        return "Polygon";
-        case Type::Code::MultiPolygon:   return "MultiPolygon";
-        case Type::Code::JSON:           return "JSON";
+        case Type::Code::Void:
+            return "Void";
+        case Type::Code::Int8:
+            return "Int8";
+        case Type::Code::Int16:
+            return "Int16";
+        case Type::Code::Int32:
+            return "Int32";
+        case Type::Code::Int64:
+            return "Int64";
+        case Type::Code::UInt8:
+            return "UInt8";
+        case Type::Code::UInt16:
+            return "UInt16";
+        case Type::Code::UInt32:
+            return "UInt32";
+        case Type::Code::UInt64:
+            return "UInt64";
+        case Type::Code::Float32:
+            return "Float32";
+        case Type::Code::Float64:
+            return "Float64";
+        case Type::Code::String:
+            return "String";
+        case Type::Code::FixedString:
+            return "FixedString";
+        case Type::Code::DateTime:
+            return "DateTime";
+        case Type::Code::Date:
+            return "Date";
+        case Type::Code::Array:
+            return "Array";
+        case Type::Code::Nullable:
+            return "Nullable";
+        case Type::Code::Tuple:
+            return "Tuple";
+        case Type::Code::Enum8:
+            return "Enum8";
+        case Type::Code::Enum16:
+            return "Enum16";
+        case Type::Code::UUID:
+            return "UUID";
+        case Type::Code::IPv4:
+            return "IPv4";
+        case Type::Code::IPv6:
+            return "IPv6";
+        case Type::Code::Int128:
+            return "Int128";
+        case Type::Code::UInt128:
+            return "UInt128";
+        case Type::Code::Decimal:
+            return "Decimal";
+        case Type::Code::Decimal32:
+            return "Decimal32";
+        case Type::Code::Decimal64:
+            return "Decimal64";
+        case Type::Code::Decimal128:
+            return "Decimal128";
+        case Type::Code::LowCardinality:
+            return "LowCardinality";
+        case Type::Code::DateTime64:
+            return "DateTime64";
+        case Type::Code::Date32:
+            return "Date32";
+        case Type::Code::Map:
+            return "Map";
+        case Type::Code::Point:
+            return "Point";
+        case Type::Code::Ring:
+            return "Ring";
+        case Type::Code::Polygon:
+            return "Polygon";
+        case Type::Code::MultiPolygon:
+            return "MultiPolygon";
+        case Type::Code::JSON:
+            return "JSON";
+        case Type::Code::Variant:
+            return "Variant";
+        case Type::Code::Dynamic:
+            return "Dynamic";
     }
 
     return "Unknown type";
@@ -84,6 +124,8 @@ std::string Type::GetName() const {
         case Polygon:
         case MultiPolygon:
         case JSON:
+        case Variant:
+        case Dynamic:
             return TypeName(code_);
         case FixedString:
             return As<FixedStringType>()->GetName();
@@ -144,6 +186,8 @@ uint64_t Type::GetTypeUniqueId() const {
         case Polygon:
         case MultiPolygon:
         case JSON:
+        case Variant:
+        case Dynamic:
             // For simple types, unique ID is the same as Type::Code
             return code_;
 
@@ -271,6 +315,14 @@ TypeRef Type::CreateJSON() {
     return TypeRef(new Type(Type::JSON));
 }
 
+TypeRef Type::CreateVariant() {
+    return TypeRef(new Type(Type::Variant));
+}
+
+TypeRef Type::CreateDynamic() {
+    return TypeRef(new Type(Type::Dynamic));
+}
+
 /// class ArrayType
 
 ArrayType::ArrayType(TypeRef item_type) : Type(Array), item_type_(item_type) {
@@ -278,10 +330,7 @@ ArrayType::ArrayType(TypeRef item_type) : Type(Array), item_type_(item_type) {
 
 /// class DecimalType
 
-DecimalType::DecimalType(size_t precision, size_t scale)
-    : Type(Decimal),
-      precision_(precision),
-      scale_(scale) {
+DecimalType::DecimalType(size_t precision, size_t scale) : Type(Decimal), precision_(precision), scale_(scale) {
     // TODO: assert(precision <= 38 && precision > 0);
 }
 
@@ -305,7 +354,7 @@ std::string DecimalType::GetName() const {
 
 EnumType::EnumType(Type::Code type, const std::vector<EnumItem>& items) : Type(type) {
     for (const auto& item : items) {
-        auto result = name_to_value_.insert(item);
+        auto result                 = name_to_value_.insert(item);
         value_to_name_[item.second] = result.first->first;
     }
 }
@@ -361,28 +410,23 @@ EnumType::ValueToNameIterator EnumType::EndValueToName() const {
     return value_to_name_.end();
 }
 
-
-namespace details
-{
-TypeWithTimeZoneMixin::TypeWithTimeZoneMixin(std::string timezone)
-    : timezone_(std::move(timezone)) {
+namespace details {
+TypeWithTimeZoneMixin::TypeWithTimeZoneMixin(std::string timezone) : timezone_(std::move(timezone)) {
 }
 
-const std::string & TypeWithTimeZoneMixin::Timezone() const {
+const std::string& TypeWithTimeZoneMixin::Timezone() const {
     return timezone_;
 }
-}
+}  // namespace details
 
 /// class DateTimeType
-DateTimeType::DateTimeType(std::string timezone)
-    : Type(DateTime), details::TypeWithTimeZoneMixin(std::move(timezone)) {
+DateTimeType::DateTimeType(std::string timezone) : Type(DateTime), details::TypeWithTimeZoneMixin(std::move(timezone)) {
 }
 
 std::string DateTimeType::GetName() const {
     std::string datetime_representation = "DateTime";
-    const auto & timezone = Timezone();
-    if (!timezone.empty())
-        datetime_representation += "('" + timezone + "')";
+    const auto& timezone                = Timezone();
+    if (!timezone.empty()) datetime_representation += "('" + timezone + "')";
 
     return datetime_representation;
 }
@@ -391,7 +435,6 @@ std::string DateTimeType::GetName() const {
 
 DateTime64Type::DateTime64Type(size_t precision, std::string timezone)
     : Type(DateTime64), details::TypeWithTimeZoneMixin(std::move(timezone)), precision_(precision) {
-
     if (precision_ > 18) {
         throw ValidationError("DateTime64 precision is > 18");
     }
@@ -403,7 +446,7 @@ std::string DateTime64Type::GetName() const {
     datetime64_representation += "DateTime64(";
     datetime64_representation += std::to_string(precision_);
 
-    const auto & timezone = Timezone();
+    const auto& timezone = Timezone();
     if (!timezone.empty()) {
         datetime64_representation += ", '" + timezone + "'";
     }
@@ -451,14 +494,11 @@ std::string TupleType::GetName() const {
 }
 
 /// class MapType
-MapType::MapType(TypeRef key_type, TypeRef value_type)
-    : Type(Map)
-    , key_type_(key_type)
-    , value_type_(value_type) {
+MapType::MapType(TypeRef key_type, TypeRef value_type) : Type(Map), key_type_(key_type), value_type_(value_type) {
 }
 
 std::string MapType::GetName() const {
-    return std::string("Map(") + key_type_->GetName() + ", " +value_type_->GetName() + ")";
+    return std::string("Map(") + key_type_->GetName() + ", " + value_type_->GetName() + ")";
 }
 
 }  // namespace clickhouse

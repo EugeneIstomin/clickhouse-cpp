@@ -1,13 +1,13 @@
 #include "type_parser.h"
 
-#include "clickhouse/exceptions.h"
-#include "clickhouse/base/platform.h" // for _win_
-
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <mutex>
 #include <unordered_map>
+
+#include "clickhouse/base/platform.h"  // for _win_
+#include "clickhouse/exceptions.h"
 
 #if defined _win_
 #include <string.h>
@@ -15,64 +15,61 @@
 #include <strings.h>
 #endif
 
-
 namespace clickhouse {
 
-bool TypeAst::operator==(const TypeAst & other) const {
-    return meta == other.meta
-        && code == other.code
-        && name == other.name
-        && value == other.value
-        && std::equal(elements.begin(), elements.end(), other.elements.begin(), other.elements.end());
+bool TypeAst::operator==(const TypeAst& other) const {
+    return meta == other.meta && code == other.code && name == other.name && value == other.value &&
+           std::equal(elements.begin(), elements.end(), other.elements.begin(), other.elements.end());
 }
 
 static const std::unordered_map<std::string, Type::Code> kTypeCode = {
-    { "Void",        Type::Void },
-    { "Int8",        Type::Int8 },
-    { "Int16",       Type::Int16 },
-    { "Int32",       Type::Int32 },
-    { "Int64",       Type::Int64 },
-    { "Bool",        Type::UInt8 },
-    { "UInt8",       Type::UInt8 },
-    { "UInt16",      Type::UInt16 },
-    { "UInt32",      Type::UInt32 },
-    { "UInt64",      Type::UInt64 },
-    { "Float32",     Type::Float32 },
-    { "Float64",     Type::Float64 },
-    { "String",      Type::String },
-    { "FixedString", Type::FixedString },
-    { "DateTime",    Type::DateTime },
-    { "DateTime64",  Type::DateTime64 },
-    { "Date",        Type::Date },
-    { "Date32",      Type::Date32 },
-    { "Array",       Type::Array },
-    { "Nullable",    Type::Nullable },
-    { "Tuple",       Type::Tuple },
-    { "Enum8",       Type::Enum8 },
-    { "Enum16",      Type::Enum16 },
-    { "UUID",        Type::UUID },
-    { "IPv4",        Type::IPv4 },
-    { "IPv6",        Type::IPv6 },
-    { "Int128",      Type::Int128 },
-    { "UInt128",     Type::UInt128 },
-    { "Decimal",     Type::Decimal },
-    { "Decimal32",   Type::Decimal32 },
-    { "Decimal64",   Type::Decimal64 },
-    { "Decimal128",  Type::Decimal128 },
-    { "LowCardinality", Type::LowCardinality },
-    { "Map",         Type::Map },
-    { "Point",       Type::Point },
-    { "Ring",        Type::Ring },
-    { "Polygon",     Type::Polygon },
-    { "MultiPolygon", Type::MultiPolygon },
-    { "JSON",         Type::JSON },
+    {"Void", Type::Void},
+    {"Int8", Type::Int8},
+    {"Int16", Type::Int16},
+    {"Int32", Type::Int32},
+    {"Int64", Type::Int64},
+    {"Bool", Type::UInt8},
+    {"UInt8", Type::UInt8},
+    {"UInt16", Type::UInt16},
+    {"UInt32", Type::UInt32},
+    {"UInt64", Type::UInt64},
+    {"Float32", Type::Float32},
+    {"Float64", Type::Float64},
+    {"String", Type::String},
+    {"FixedString", Type::FixedString},
+    {"DateTime", Type::DateTime},
+    {"DateTime64", Type::DateTime64},
+    {"Date", Type::Date},
+    {"Date32", Type::Date32},
+    {"Array", Type::Array},
+    {"Nullable", Type::Nullable},
+    {"Tuple", Type::Tuple},
+    {"Enum8", Type::Enum8},
+    {"Enum16", Type::Enum16},
+    {"UUID", Type::UUID},
+    {"IPv4", Type::IPv4},
+    {"IPv6", Type::IPv6},
+    {"Int128", Type::Int128},
+    {"UInt128", Type::UInt128},
+    {"Decimal", Type::Decimal},
+    {"Decimal32", Type::Decimal32},
+    {"Decimal64", Type::Decimal64},
+    {"Decimal128", Type::Decimal128},
+    {"LowCardinality", Type::LowCardinality},
+    {"Map", Type::Map},
+    {"Point", Type::Point},
+    {"Ring", Type::Ring},
+    {"Polygon", Type::Polygon},
+    {"MultiPolygon", Type::MultiPolygon},
+    {"JSON", Type::JSON},
+    {"Variant", Type::Variant},
+    {"Dynamic", Type::Dynamic},
 };
 
 template <typename L, typename R>
 inline int CompateStringsCaseInsensitive(const L& left, const R& right) {
     int64_t size_diff = left.size() - right.size();
-    if (size_diff != 0)
-        return size_diff > 0 ? 1 : -1;
+    if (size_diff != 0) return size_diff > 0 ? 1 : -1;
 
 #if defined _win_
     return _strnicmp(left.data(), right.data(), left.size());
@@ -128,21 +125,14 @@ static TypeAst::Meta GetTypeMeta(const StringView& name) {
 
 bool ValidateAST(const TypeAst& ast) {
     // Void terminal that is not actually "void" produced when unknown type is encountered.
-    if (ast.meta == TypeAst::Terminal
-            && ast.code == Type::Void
-            && CompateStringsCaseInsensitive(ast.name, std::string_view("void")) != 0)
-        //throw UnimplementedError("Unsupported type: " + ast.name);
+    if (ast.meta == TypeAst::Terminal && ast.code == Type::Void && CompateStringsCaseInsensitive(ast.name, std::string_view("void")) != 0)
+        // throw UnimplementedError("Unsupported type: " + ast.name);
         return false;
 
     return true;
 }
 
-
-TypeParser::TypeParser(const StringView& name)
-    : cur_(name.data())
-    , end_(name.data() + name.size())
-    , type_(nullptr)
-{
+TypeParser::TypeParser(const StringView& name) : cur_(name.data()), end_(name.data() + name.size()), type_(nullptr) {
 }
 
 TypeParser::~TypeParser() = default;
@@ -153,10 +143,9 @@ bool TypeParser::Parse(TypeAst* type) {
 
     size_t processed_tokens = 0;
     do {
-        const Token & token = NextToken();
+        const Token& token = NextToken();
         switch (token.type) {
-            case Token::QuotedString:
-            {
+            case Token::QuotedString: {
                 type_->meta = TypeAst::Terminal;
                 if (token.value.length() < 1)
                     type_->value_string = {};
@@ -171,11 +160,11 @@ bool TypeParser::Parse(TypeAst* type) {
                 type_->code = GetTypeCode(type_->name);
                 break;
             case Token::Number:
-                type_->meta = TypeAst::Number;
+                type_->meta  = TypeAst::Number;
                 type_->value = std::stol(token.value.to_string());
                 break;
             case Token::String:
-                type_->meta = TypeAst::String;
+                type_->meta         = TypeAst::String;
                 type_->value_string = std::string(token.value);
                 break;
             case Token::LPar:
@@ -195,15 +184,12 @@ bool TypeParser::Parse(TypeAst* type) {
                 open_elements_.push(type_);
                 type_ = &type_->elements.back();
                 break;
-            case Token::EOS:
-            {
+            case Token::EOS: {
                 // Ubalanced braces, brackets, etc is an error.
-                if (open_elements_.size() != 1)
-                    return false;
+                if (open_elements_.size() != 1) return false;
 
                 // Empty input string, no tokens produced
-                if (processed_tokens == 0)
-                    return false;
+                if (processed_tokens == 0) return false;
 
                 return ValidateAST(*type);
             }
@@ -230,8 +216,7 @@ TypeParser::Token TypeParser::NextToken() {
                 return Token{Token::RPar, StringView(cur_++, 1)};
             case ',':
                 return Token{Token::Comma, StringView(cur_++, 1)};
-            case '\'':
-            {
+            case '\'': {
                 const auto end_quote_length = 1;
                 const StringView end_quote{cur_, end_quote_length};
                 // Fast forward to the closing quote.
@@ -288,7 +273,6 @@ TypeParser::Token TypeParser::NextToken() {
     return Token{Token::EOS, StringView()};
 }
 
-
 const TypeAst* ParseTypeName(const std::string& type_name) {
     // Cache for type_name.
     // Usually we won't have too many type names in the cache, so do not try to
@@ -310,4 +294,4 @@ const TypeAst* ParseTypeName(const std::string& type_name) {
     return nullptr;
 }
 
-}
+}  // namespace clickhouse
