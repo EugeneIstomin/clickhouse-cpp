@@ -22,6 +22,7 @@ SET ( clickhouse-cpp-ut-src
     Column_ut.cpp
     roundtrip_column.cpp
     roundtrip_tests.cpp
+    json_dynamic_variant_ut.cpp
 
     utils.cpp
     value_generators.cpp

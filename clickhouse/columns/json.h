@@ -27,6 +27,7 @@ public:
     inline void Append(std::string_view str) { data_->Append(str); }
     inline void Append(const char* str) { data_->Append(str); }
     inline void Append(std::string&& str) { data_->Append(std::move(str)); }
+    inline void AppendNoManagedLifetime(std::string_view str) { data_->AppendNoManagedLifetime(str); }
 
 public:  // Column interface
     void Reserve(size_t new_cap) override { data_->Reserve(new_cap); }
@@ -78,6 +79,8 @@ public:  // Column interface
         data_.swap(col.data_);
     }
 
+    ItemView GetItem(size_t index) const override { return data_->GetItem(index); }
+
 private:
     std::shared_ptr<ColumnString> data_;
 };
@@ -91,6 +94,7 @@ public:
     inline void Append(std::string_view str) { data_->Append(str); }
     inline void Append(const char* str) { data_->Append(str); }
     inline void Append(std::string&& str) { data_->Append(std::move(str)); }
+    inline void AppendNoManagedLifetime(std::string_view str) { data_->AppendNoManagedLifetime(str); }
 
 public:
     void Reserve(size_t new_cap) override { data_->Reserve(new_cap); }
@@ -122,6 +126,8 @@ public:
         data_.swap(col.data_);
     }
 
+    ItemView GetItem(size_t index) const override { return data_->GetItem(index); }
+
 private:
     std::shared_ptr<ColumnString> data_;
 };
@@ -135,6 +141,7 @@ public:
     inline void Append(std::string_view str) { data_->Append(str); }
     inline void Append(const char* str) { data_->Append(str); }
     inline void Append(std::string&& str) { data_->Append(std::move(str)); }
+    inline void AppendNoManagedLifetime(std::string_view str) { data_->AppendNoManagedLifetime(str); }
 
 public:
     void Reserve(size_t new_cap) override { data_->Reserve(new_cap); }
@@ -163,6 +170,8 @@ public:
         auto& col = dynamic_cast<ColumnDynamic&>(other);
         data_.swap(col.data_);
     }
+
+    ItemView GetItem(size_t index) const override { return data_->GetItem(index); }
 
 private:
     std::shared_ptr<ColumnString> data_;
