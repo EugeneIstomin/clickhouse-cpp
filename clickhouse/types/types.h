@@ -56,7 +56,8 @@ public:
         Point,
         Ring,
         Polygon,
-        MultiPolygon
+        MultiPolygon,
+        JSON
     };
 
     using EnumItem = std::pair<std::string /* name */, int16_t /* value */>;
@@ -141,6 +142,8 @@ public:
     static TypeRef CreatePolygon();
 
     static TypeRef CreateMultiPolygon();
+
+    static TypeRef CreateJSON();
 
 private:
     uint64_t GetTypeUniqueId() const;

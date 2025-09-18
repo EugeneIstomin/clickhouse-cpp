@@ -8,6 +8,7 @@
 #include <clickhouse/columns/decimal.h>
 #include <clickhouse/columns/enum.h>
 #include <clickhouse/columns/geo.h>
+#include <clickhouse/columns/json.h>
 #include <clickhouse/columns/ip4.h>
 #include <clickhouse/columns/ip6.h>
 #include <clickhouse/columns/numeric.h>
@@ -192,7 +193,8 @@ std::ostream & printColumnValue(const ColumnRef& c, const size_t row, std::ostre
         || doPrintValue<ColumnPoint>(c, row, ostr)
         || doPrintValue<ColumnRing>(c, row, ostr)
         || doPrintValue<ColumnPolygon>(c, row, ostr)
-        || doPrintValue<ColumnMultiPolygon>(c, row, ostr);
+        || doPrintValue<ColumnMultiPolygon>(c, row, ostr)
+        || doPrintValue<ColumnJSON>(c, row, ostr);
     if (!r)
         ostr << "Unable to print value of type " << c->GetType().GetName();
 
@@ -465,7 +467,8 @@ std::ostream& operator<<(std::ostream& ostr, const ItemView& item_view) {
         case Type::Point:
         case Type::Ring:
         case Type::Polygon:
-        case Type::MultiPolygon: {
+        case Type::MultiPolygon:
+        case Type::JSON: {
             throw std::runtime_error("Invalid data size of ItemView of type " + std::string(Type::TypeName(item_view.type)));
         }
     };

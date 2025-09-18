@@ -5,6 +5,7 @@
 #include "decimal.h"
 #include "enum.h"
 #include "geo.h"
+#include "json.h"
 #include "ip4.h"
 #include "ip6.h"
 #include "lowcardinality.h"
@@ -128,6 +129,9 @@ static ColumnRef CreateTerminalColumn(const TypeAst& ast) {
 
     case Type::MultiPolygon:
         return std::make_shared<ColumnMultiPolygon>();
+
+    case Type::JSON:
+        return std::make_shared<ColumnJSON>();
 
     default:
         return nullptr;
