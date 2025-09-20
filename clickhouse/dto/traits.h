@@ -92,11 +92,7 @@ struct ColumnClassFor<UUID> {
     using type = ColumnUUID;
 };
 
-// Date/time
-template <>
-struct ColumnClassFor<std::time_t> {
-    using type = ColumnDateTime;
-};
+// Note: std::time_t mapping intentionally omitted to avoid platform-specific collisions
 
 // Nullable
 template <typename T>
@@ -123,10 +119,71 @@ struct ColumnClassFor<std::tuple<Ts...>> {
 };
 
 // Create typed column instance for C++ value type V
+// Handles complex containers explicitly to construct required nested columns
 template <typename V>
-inline auto CreateTypedColumn() {
+inline auto CreateTypedColumn();
+
+// Fallback for scalars and simple types
+template <typename V>
+inline auto CreateTypedColumnImpl(std::false_type /*is_container_like*/) {
     using ColumnType = typename ColumnClassFor<std::decay_t<V>>::type;
     return std::make_shared<ColumnType>();
+}
+
+// Detectors
+template <typename T>
+struct is_optional : std::false_type {};
+template <typename U>
+struct is_optional<std::optional<U>> : std::true_type {};
+
+template <typename T>
+struct is_vector : std::false_type {};
+template <typename U, typename A>
+struct is_vector<std::vector<U, A>> : std::true_type {};
+
+template <typename T>
+struct is_map : std::false_type {};
+template <typename K, typename V, typename C, typename A>
+struct is_map<std::map<K, V, C, A>> : std::true_type {};
+
+template <typename T>
+struct is_tuple : std::false_type {};
+template <typename... Ts>
+struct is_tuple<std::tuple<Ts...>> : std::true_type {};
+
+// Tuple column builder
+template <typename Tuple>
+struct TupleColumnBuilder;
+
+template <typename... Ts>
+struct TupleColumnBuilder<std::tuple<Ts...>> {
+    using Col = ColumnTupleT<typename ColumnClassFor<std::decay_t<Ts>>::type...>;
+    static auto create() {
+        return std::make_shared<Col>(std::make_tuple(std::make_shared<typename ColumnClassFor<std::decay_t<Ts>>::type>()...));
+    }
+};
+
+template <typename V>
+inline auto CreateTypedColumn() {
+    using T = std::decay_t<V>;
+    if constexpr (is_optional<T>::value) {
+        using NestedCol = typename ColumnClassFor<typename T::value_type>::type;
+        using Col       = ColumnNullableT<NestedCol>;
+        return std::make_shared<Col>(std::make_shared<NestedCol>());
+    } else if constexpr (is_vector<T>::value) {
+        using ElemCol = typename ColumnClassFor<typename T::value_type>::type;
+        using Col     = ColumnArrayT<ElemCol>;
+        return std::make_shared<Col>(std::make_shared<ElemCol>());
+    } else if constexpr (is_map<T>::value) {
+        using KeyCol   = typename ColumnClassFor<typename T::key_type>::type;
+        using ValueCol = typename ColumnClassFor<typename T::mapped_type>::type;
+        using Col      = ColumnMapT<KeyCol, ValueCol>;
+        return std::make_shared<Col>(std::make_shared<KeyCol>(), std::make_shared<ValueCol>());
+    } else if constexpr (is_tuple<T>::value) {
+        return TupleColumnBuilder<T>::create();
+    } else {
+        return CreateTypedColumnImpl<V>(std::false_type{});
+    }
 }
 
 // Append helpers per C++ value type V
@@ -186,7 +243,8 @@ inline void AppendValue(ColumnRef& col, const UUID& v) {
     AsTyped<UUID>(col).Append(v);
 }
 
-inline void AppendValue(ColumnRef& col, const std::time_t& v) {
+template <typename T>
+inline std::enable_if_t<std::is_same_v<T, std::time_t> && !std::is_same_v<T, int64_t>, void> AppendValue(ColumnRef& col, const T& v) {
     AsTyped<std::time_t>(col).Append(v);
 }
 

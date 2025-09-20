@@ -171,6 +171,7 @@ private:
 };
 
 // FixedString(N) view
+template <typename StringLike>
 class ColumnFixedStringView : public Column {
 public:
     ColumnFixedStringView(size_t fixed_size, MemberAccessor access, size_t rows)
@@ -182,10 +183,19 @@ public:
     void SaveBody(OutputStream* output) override {
         static const char zeros[256] = {0};
         for (size_t i = 0; i < rows_; ++i) {
-            const auto& v = access_.template at<std::string>(i);
-            if (v.size() > fixed_size_) throw ValidationError("FixedString overflow");
-            WireFormat::WriteBytes(*output, v.data(), v.size());
-            size_t pad = fixed_size_ - v.size();
+            const auto& v = access_.template at<StringLike>(i);
+            size_t sz;
+            const char* data_ptr;
+            if constexpr (std::is_same_v<StringLike, std::string_view>) {
+                sz       = v.size();
+                data_ptr = v.data();
+            } else {
+                sz       = v.size();
+                data_ptr = v.data();
+            }
+            if (sz > fixed_size_) throw ValidationError("FixedString overflow");
+            WireFormat::WriteBytes(*output, data_ptr, sz);
+            size_t pad = fixed_size_ - sz;
             while (pad) {
                 const size_t chunk = std::min(pad, sizeof(zeros));
                 WireFormat::WriteBytes(*output, zeros, chunk);
@@ -200,11 +210,11 @@ public:
         len              = std::min(len, rows_ - begin);
         MemberAccessor a = access_;
         a.base += a.stride * begin;
-        return std::make_shared<ColumnFixedStringView>(fixed_size_, a, len);
+        return std::make_shared<ColumnFixedStringView<StringLike>>(fixed_size_, a, len);
     }
-    ColumnRef CloneEmpty() const override { return std::make_shared<ColumnFixedStringView>(fixed_size_, access_, 0); }
+    ColumnRef CloneEmpty() const override { return std::make_shared<ColumnFixedStringView<StringLike>>(fixed_size_, access_, 0); }
     void Swap(Column& other) override {
-        auto& o = dynamic_cast<ColumnFixedStringView&>(other);
+        auto& o = dynamic_cast<ColumnFixedStringView<StringLike>&>(other);
         std::swap(fixed_size_, o.fixed_size_);
         std::swap(access_, o.access_);
         std::swap(rows_, o.rows_);

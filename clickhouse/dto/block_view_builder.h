@@ -38,10 +38,17 @@ public:
                 if (it != cfg_->end()) fcfg = &it->second;
             }
 
-            if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, std::string> ||
-                          std::is_same_v<std::decay_t<decltype(member_ref)>, std::string_view>) {
+            // Config-driven DateTime/DateTime64 overrides should take precedence (avoid time_t aliasing issues)
+            if (fcfg && fcfg->datetime64_precision) {
+                col = std::make_shared<ColumnDateTime64View>(*fcfg->datetime64_precision, MakeAccessor(data_, member_ref), size_,
+                                                             fcfg->timezone.value_or(""));
+            } else if (fcfg && fcfg->timezone) {
+                col = std::make_shared<ColumnDateTimeView>(MakeAccessor(data_, member_ref), size_, *fcfg->timezone);
+            } else if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, std::string> ||
+                                 std::is_same_v<std::decay_t<decltype(member_ref)>, std::string_view>) {
                 if (fcfg && fcfg->fixed_string_size) {
-                    col = std::make_shared<ColumnFixedStringView>(*fcfg->fixed_string_size, MakeAccessor(data_, member_ref), size_);
+                    col = std::make_shared<ColumnFixedStringView<std::decay_t<decltype(member_ref)>>>(
+                        *fcfg->fixed_string_size, MakeAccessor(data_, member_ref), size_);
                 } else {
                     TypeRef string_type = Type::CreateString();
                     if (fcfg && fcfg->string_type_override) {
@@ -105,37 +112,50 @@ public:
                                  std::is_same_v<std::decay_t<decltype(member_ref)>, uint32_t>) {
                 using Mem = std::decay_t<decltype(member_ref)>;
                 col       = std::make_shared<ColumnIPv4View<Mem>>(MakeAccessor(data_, member_ref), size_);
+            } else if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, Int64> ||
+                                 std::is_same_v<std::decay_t<decltype(member_ref)>, int64_t>) {
+                // Default mapping for 64-bit integers (no config) is numeric
+                using M = std::decay_t<decltype(member_ref)>;
+                col     = std::make_shared<ColumnNumericView<M>>(Type::CreateSimple<M>(), MakeAccessor(data_, member_ref), size_);
             } else if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, std::time_t>) {
-                // Date/DateTime selection via config
-                if (fcfg && fcfg->datetime64_precision) {
-                    col = std::make_shared<ColumnDateTime64View>(*fcfg->datetime64_precision, MakeAccessor(data_, member_ref), size_,
-                                                                 fcfg->timezone.value_or(""));
-                } else if (fcfg && fcfg->timezone) {
-                    col = std::make_shared<ColumnDateTimeView>(MakeAccessor(data_, member_ref), size_, *fcfg->timezone);
-                } else {
-                    col = std::make_shared<ColumnDateTimeView>(MakeAccessor(data_, member_ref), size_);
-                }
-            } else if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, int8_t> ||
-                                 std::is_enum_v<std::decay_t<decltype(member_ref)>>) {
+                // Default mapping for declared std::time_t (no config). If aliases collide, int64 branch above wins.
+                col = std::make_shared<ColumnDateTimeView>(MakeAccessor(data_, member_ref), size_);
+            } else if constexpr (std::is_enum_v<std::decay_t<decltype(member_ref)>> ||
+                                 std::is_same_v<std::decay_t<decltype(member_ref)>, int8_t> ||
+                                 std::is_same_v<std::decay_t<decltype(member_ref)>, int16_t>) {
+                using Mem = std::decay_t<decltype(member_ref)>;
                 if (fcfg && !fcfg->enum_items.empty()) {
                     std::vector<Type::EnumItem> items;
                     items.reserve(fcfg->enum_items.size());
                     for (auto& it : fcfg->enum_items) items.emplace_back(it.name, it.value);
-                    using Mem = std::decay_t<decltype(member_ref)>;
-                    col = std::make_shared<ColumnEnumView<Mem, int8_t>>(Type::CreateEnum8(items), MakeAccessor(data_, member_ref), size_);
+
+                    if constexpr (std::is_enum_v<Mem>) {
+                        using Under = std::underlying_type_t<Mem>;
+                        if constexpr (sizeof(Under) == 1) {
+                            col = std::make_shared<ColumnEnumView<Mem, int8_t>>(Type::CreateEnum8(items), MakeAccessor(data_, member_ref),
+                                                                                size_);
+                        } else if constexpr (sizeof(Under) == 2) {
+                            col = std::make_shared<ColumnEnumView<Mem, int16_t>>(Type::CreateEnum16(items), MakeAccessor(data_, member_ref),
+                                                                                 size_);
+                        } else {
+                            static_assert(sizeof(Under) == 1 || sizeof(Under) == 2, "Unsupported enum underlying type size");
+                        }
+                    } else if constexpr (std::is_same_v<Mem, int8_t>) {
+                        col = std::make_shared<ColumnEnumView<int8_t, int8_t>>(Type::CreateEnum8(items), MakeAccessor(data_, member_ref),
+                                                                               size_);
+                    } else if constexpr (std::is_same_v<Mem, int16_t>) {
+                        col = std::make_shared<ColumnEnumView<int16_t, int16_t>>(Type::CreateEnum16(items), MakeAccessor(data_, member_ref),
+                                                                                 size_);
+                    }
                 } else {
-                    col = std::make_shared<ColumnNumericView<int8_t>>(Type::CreateSimple<int8_t>(), MakeAccessor(data_, member_ref), size_);
-                }
-            } else if constexpr (std::is_same_v<std::decay_t<decltype(member_ref)>, int16_t>) {
-                if (fcfg && !fcfg->enum_items.empty()) {
-                    std::vector<Type::EnumItem> items;
-                    items.reserve(fcfg->enum_items.size());
-                    for (auto& it : fcfg->enum_items) items.emplace_back(it.name, it.value);
-                    using Mem = std::decay_t<decltype(member_ref)>;
-                    col = std::make_shared<ColumnEnumView<Mem, int16_t>>(Type::CreateEnum16(items), MakeAccessor(data_, member_ref), size_);
-                } else {
-                    col =
-                        std::make_shared<ColumnNumericView<int16_t>>(Type::CreateSimple<int16_t>(), MakeAccessor(data_, member_ref), size_);
+                    // No enum mapping provided; fallback to numeric
+                    if constexpr (std::is_same_v<Mem, int8_t> || std::is_same_v<Mem, int16_t>) {
+                        col = std::make_shared<ColumnNumericView<Mem>>(Type::CreateSimple<Mem>(), MakeAccessor(data_, member_ref), size_);
+                    } else {
+                        using Under = std::underlying_type_t<Mem>;
+                        col =
+                            std::make_shared<ColumnNumericView<Under>>(Type::CreateSimple<Under>(), MakeAccessor(data_, member_ref), size_);
+                    }
                 }
             } else if constexpr (std::is_arithmetic_v<std::decay_t<decltype(member_ref)>>) {
                 using M = std::decay_t<decltype(member_ref)>;
@@ -145,7 +165,11 @@ public:
             }
             // No post-construction type override needed; handled in string branch above
 
-            b.AppendColumn(std::string(name), col);
+            std::string col_name = std::string(name);
+            // debug print
+            std::fprintf(stderr, "DTO col %s => %s\n", col_name.c_str(), col->Type()->GetName().c_str());
+
+            b.AppendColumn(std::move(col_name), col);
             idx++;
         });
         return b;

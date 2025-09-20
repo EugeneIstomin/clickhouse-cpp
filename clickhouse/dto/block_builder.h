@@ -44,7 +44,7 @@ public:
         auto tuple = fields::as_tuple(const_cast<T&>(row));
         tuple_for_each(tuple, [&](auto idx, auto& pair_like) {
             constexpr size_t I = decltype(idx)::value;
-            auto& member_ref   = CLICKHOUSE_DTO_UNPACK_PAIR_FIRST(pair_like);
+            auto& member_ref   = pair_like;
 
             if (!columns_[I]) {
                 columns_[I] = CreateTypedColumn<std::decay_t<decltype(member_ref)>>();

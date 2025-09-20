@@ -24,6 +24,10 @@ SET ( clickhouse-cpp-ut-src
     roundtrip_tests.cpp
     json_dynamic_variant_ut.cpp
     dto_insert_view_ut.cpp
+    dto_block_builder_ut.cpp
+    dto_insert_server_ut.cpp
+    dto_insert_view_server_ut.cpp
+    dto_json_variant_dynamic_server_ut.cpp
 
     utils.cpp
     value_generators.cpp
