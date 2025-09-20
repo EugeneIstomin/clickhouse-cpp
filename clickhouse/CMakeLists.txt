@@ -33,6 +33,14 @@ SET ( clickhouse-cpp-lib-src
     client.cpp
     query.cpp
 
+    # dto
+    dto/block_builder.h
+    dto/traits.h
+    dto/reflect.h
+    dto/insert.h
+    dto/view_columns.h
+    dto/block_view_builder.h
+    dto/insert_view.h
     # Headers
     base/buffer.h
     base/compressed.h
@@ -194,6 +202,14 @@ INSTALL(FILES protocol.h DESTINATION include/clickhouse/)
 INSTALL(FILES query.h DESTINATION include/clickhouse/)
 INSTALL(FILES version.h DESTINATION include/clickhouse/)
 
+# dto
+INSTALL(FILES dto/block_builder.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/traits.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/reflect.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/insert.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/view_columns.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/block_view_builder.h DESTINATION include/clickhouse/dto/)
+INSTALL(FILES dto/insert_view.h DESTINATION include/clickhouse/dto/)
 # base
 INSTALL(FILES base/buffer.h DESTINATION include/clickhouse/base/)
 INSTALL(FILES base/compressed.h DESTINATION include/clickhouse/base/)
